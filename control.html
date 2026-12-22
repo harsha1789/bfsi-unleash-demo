@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigZERO Remote Control</title>
+<style>
+:root {
+  --bg: #EEF2F7; --panel: #FFFFFF; --ink: #0E1A2B; --muted: #5B6B80; --line: #DCE3EC;
+  --brand: #0B3D91; --brand-soft: #E6EEFB; --on: #12805C; --on-soft: #E3F4EC; --off: #98A2B3;
+  --block: #B42318; --block-soft: #FDECEA;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+header { background: var(--brand); color: #fff; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+header h1 { margin: 0; font-size: 22px; }
+header a { color: #fff; font-weight: 600; }
+header .reset { margin-left: auto; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; font: inherit; font-weight: 600; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 16px; min-width: 0; }
+.how { background: var(--brand-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; line-height: 1.5; }
+.how ol { margin: 6px 0 0; padding-left: 20px; }
+.flag, .audit { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.head h2 { margin: 0; font-size: 19px; }
+.head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.head code { font-size: 12px; color: var(--muted); word-break: break-all; }
+.stale { font-size: 11px; font-weight: 700; color: #7A5200; background: #FFF4D6; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.switch { border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 16px; border-radius: 999px; padding: 10px 22px; min-width: 120px; color: #fff; background: var(--off); }
+.switch.on { background: var(--on); }
+.label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.regions { display: flex; flex-wrap: wrap; gap: 8px; }
+.region { cursor: pointer; font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); }
+.region.sees { background: var(--on-soft); border-color: #A6D9C2; color: var(--on); font-weight: 600; }
+.region.blocked { background: var(--block-soft); border-color: #F3B8B2; color: var(--block); text-decoration: line-through; }
+button:disabled, input:disabled { opacity: .5; cursor: wait; }
+.rollout { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.rollout input { flex: 1; min-width: 180px; accent-color: var(--brand); }
+.rollout b { font-variant-numeric: tabular-nums; min-width: 48px; }
+.limits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.limits label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.limits input { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; width: 100%; font-variant-numeric: tabular-nums; }
+.values { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.values span { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.error { background: var(--block-soft); color: var(--block); border-radius: 10px; padding: 10px 14px; font-weight: 600; display: none; }
+.audit { position: sticky; top: 16px; }
+.audit h2 { margin: 0; font-size: 17px; }
+.audit ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+.audit li { border-left: 3px solid var(--brand); padding-left: 10px; }
+.audit time { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ConfigZERO remote control</h1>
+  <a href="/" target="mb-sites">Open the 6 banking apps →</a>
+  <button class="reset" id="reset" title="Banner off, everything else on, overrides removed, AI model 10%, default limits">Reset demo</button>
+</header>
+<main>
+  <div class="col">
+    <div class="how">
+      <b>How it works:</b> each box is one feature of the banking apps.
+      <ol>
+        <li><b>Big button</b>: switch the feature ON or OFF in every region (the kill switch).</li>
+        <li><b>Region buttons</b>: click a <b>grey</b> region to <b>give</b> it the feature; click a <b>green</b> one to <b>take it away</b>.</li>
+        <li><b>Slider</b>: change what share of customers get the AI fraud model.</li>
+        <li><b>Limits</b>: type a new daily limit and press Enter.</li>
+      </ol>
+      Changes reach the apps in about a second, with no code change and no release, and land in the audit trail.
+    </div>
+    <div class="legend">
+      <span><b style="color:var(--on)">✓ GB</b> has it</span>
+      <span><b style="color:var(--on)">＋ GB</b> has it because you gave it</span>
+      <span><b style="color:var(--block)"><s>✕ GB</s></b> you took it away</span>
+      <span><b>GB</b> (grey) doesn’t have it</span>
+    </div>
+    <div class="error" id="error"></div>
+    <div class="col" id="flags"></div>
+  </div>
+  <aside class="audit">
+    <h2>Audit trail</h2>
+    <ol id="audit"><li>Loading…</li></ol>
+  </aside>
+</main>
+<script>
+let busy = false;
+let apiKey = '';
+try { apiKey = sessionStorage.getItem('mb-key') ?? ''; } catch {}
+
+async function call(method, url, body) {
+  busy = true;
+  document.querySelectorAll('button, input').forEach((b) => (b.disabled = true));
+  try {
+    let res = await send(method, url, body);
+    if (res.status === 401) {
+      apiKey = prompt('This demo needs its API key for changes:') ?? '';
+      try { sessionStorage.setItem('mb-key', apiKey); } catch {}
+      res = await send(method, url, body);
+    }
+    if (!res.ok) throw new Error((await res.json()).error);
+    showError('');
+  } catch (e) { showError(e.message); }
+  busy = false;
+  refresh();
+}
+
+function send(method, url, body) {
+  return fetch(url, { method, headers: { 'content-type': 'application/json', 'x-api-key': apiKey }, body: body ? JSON.stringify(body) : undefined });
+}
+
+function showError(message) {
+  const el = document.getElementById('error');
+  el.textContent = message ? `Change failed: ${message}` : '';
+  el.style.display = message ? 'block' : 'none';
+}
+
+function variantSummary(regions) {
+  const by = {};
+  regions.forEach((r) => (by[r.features.cardDesign] ??= []).push(r.country));
+  return Object.entries(by).map(([d, cs]) => `<span><b>${d}</b>: ${cs.join(', ')}</span>`).join('');
+}
+
+function render(flags, live) {
+  const root = document.getElementById('flags');
+  root.innerHTML = '';
+  for (const flag of flags) {
+    const box = document.createElement('section');
+    box.className = 'flag';
+    const has = (r) => {
+      const f = r.flags[flag.name];
+      return Boolean(f);
+    };
+    const count = live.regions.filter(has).length;
+    let label;
+    if (!flag.on) label = 'Switched OFF, so no region has it. Turn it ON to change regions.';
+    else if (flag.kind === 'regions') label = `${count} of ${live.regions.length} regional apps have it right now:`;
+    else if (flag.kind === 'rollout') label = `${live.regions.reduce((a, r) => a + r.features.aiFraudModelV2.onV2, 0)} of ${live.regions.reduce((a, r) => a + r.features.aiFraudModelV2.customers, 0)} sample customers are on it right now.`;
+    else if (flag.kind === 'limits') label = 'Daily transfer limit per region (local currency). Type a value and press Enter:';
+    else label = 'What each region sees right now (change the split in the ConfigZERO dashboard):';
+    box.innerHTML = `
+      <div class="head">
+        <div><h2>${flag.title}${flag.stale ? '<span class="stale">STALE</span>' : ''}</h2><p>${flag.about}</p><code>${flag.name}</code></div>
+        <button class="switch ${flag.on ? 'on' : ''}">${flag.on ? 'ON' : 'OFF'}</button>
+      </div>
+      ${flag.on && flag.rollout !== null ? `<div class="rollout">Rollout <input type="range" min="0" max="100" step="5" value="${flag.rollout}"><b>${flag.rollout}%</b></div>` : ''}
+      <div class="label">${label}</div>
+      <div class="slot"></div>`;
+    box.querySelector('.switch').onclick = () => call('POST', `/api/flags/${flag.name}/switch`, { on: !flag.on });
+    const slider = box.querySelector('input[type=range]');
+    if (slider) {
+      const out = box.querySelector('.rollout b');
+      slider.oninput = () => (out.textContent = `${slider.value}%`);
+      slider.onchange = () => call('POST', `/api/flags/${flag.name}/rollout`, { percent: Number(slider.value) });
+    }
+    const slot = box.querySelector('.slot');
+    if (flag.on && flag.kind === 'variant') { slot.className = 'values'; slot.innerHTML = variantSummary(live.regions); }
+    if (flag.on && flag.kind === 'limits') {
+      slot.className = 'limits';
+      for (const r of live.regions) {
+        const l = document.createElement('label');
+        l.innerHTML = `${r.name} (${r.currency})<input type="number" min="1" step="1000" value="${flag.limits[r.country]}">`;
+        const input = l.querySelector('input');
+        input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+        input.onchange = () => call('PUT', `/api/limits/${r.country}`, { dailyLimit: Number(input.value) });
+        slot.appendChild(l);
+      }
+    }
+    if (flag.on && flag.kind === 'regions') {
+      slot.className = 'regions';
+      for (const r of live.regions) {
+        const c = r.country;
+        const blocked = flag.blocked.includes(c), given = flag.given.includes(c);
+        const [mark, style, next, hint] = blocked ? ['✕', 'blocked', 'normal', `Undo: give ${r.name} the feature back`]
+          : given ? ['＋', 'sees', 'normal', `Take the feature away from ${r.name}`]
+          : has(r) ? ['✓', 'sees', 'block', `Take the feature away from ${r.name}`]
+          : ['', '', 'give', `Give ${r.name} this feature`];
+        const b = document.createElement('button');
+        b.className = `region ${style}`;
+        b.textContent = `${mark} ${c}`.trim();
+        b.title = hint;
+        b.onclick = () => call('POST', `/api/flags/${flag.name}/access`, { country: c, access: next });
+        slot.appendChild(b);
+      }
+    }
+    root.appendChild(box);
+  }
+}
+
+function renderAudit(events) {
+  const el = document.getElementById('audit');
+  el.innerHTML = events.length ? '' : '<li>No changes yet.</li>';
+  for (const e of events) {
+    const li = document.createElement('li');
+    li.innerHTML = `<time>${new Date(e.at).toLocaleString()}</time><div><b></b> <span></span></div>`;
+    li.querySelector('b').textContent = e.by;
+    li.querySelector('span').textContent = e.summary.replace(new RegExp(`^${e.by}\\s*`), '');
+    el.appendChild(li);
+  }
+}
+
+async function refresh() {
+  if (busy) return;
+  try {
+    const [f, l, a] = await Promise.all([fetch('/api/flags'), fetch('/api/regions'), fetch('/api/audit?limit=8')]);
+    const flags = await f.json(), live = await l.json(), audit = await a.json();
+    if (!f.ok) throw new Error(flags.error);
+    if (!l.ok) throw new Error(live.error);
+    if (!busy && !document.activeElement?.matches('input')) render(flags.flags, live);
+    if (a.ok) renderAudit(audit.events);
+  } catch (e) { showError(e.message); }
+}
+document.getElementById('reset').onclick = () => { if (confirm('Put every flag back to the demo starting point?')) call('POST', '/api/reset'); };
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

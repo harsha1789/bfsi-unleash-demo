@@ -1,0 +1,78 @@
+# ConfigZERO connector for AgentMesh (agentzoo/v1), in the platform team's sample format.
+# Paste the `connectors:` block under `metadata:` in the agent's existing YAML.
+# Keep the rest of the agent (prompts, nodes, edges, guardrails) as it is in the builder.
+#
+# base_url changes whenever the cloudflared tunnel restarts. Update it here and restart
+# server.mjs with the new PUBLIC_URL.
+#
+# Auth: `auth_type: none` for the hackathon, so server.mjs runs WITHOUT DEMO_API_KEY (decided
+# 30 Nov). Safe enough because the data is synthetic, the tunnel URL is random, every change is in
+# the audit trail, resetDemo restores everything, and the agent pauses before each write.
+# Shut the tunnel down after the demo. If the platform confirms a bearer auth type, set
+# DEMO_API_KEY again: the server accepts `Authorization: Bearer <key>`.
+# resetDemo is left out on purpose: it is run by hand only.
+
+apiVersion: agentzoo/v1
+kind: AgentDefinition
+metadata:
+  name: configzero-meridian-bank
+  version: 1.0.0
+  vertical: BFSI
+  description: Meridian Bank release control. Kill switches, regional releases, gradual rollouts, transfer limits and audit for six regional banking apps.
+  governance_level: standard
+  framework: langgraph
+  mcp_servers:
+    - data_gateway
+  required_roles: []
+  data_classification: internal
+  connectors:
+    - name: ConfigZeroReleaseControl
+      type: custom_rest
+      config:
+        base_url: https://teacher-wake-round-edition.trycloudflare.com/api
+        auth_type: none
+        timeout: 30
+        endpoints:
+          # Read
+          - name: get_regions
+            method: GET
+            path: /regions
+          - name: list_flags
+            method: GET
+            path: /flags
+          - name: get_flag
+            method: GET
+            path: /flags/{flag}
+          - name: get_transfer_limits
+            method: GET
+            path: /limits
+          - name: get_audit_trail
+            method: GET
+            path: /audit
+          # Write. Body formats:
+          #   switch_flag        {"on": true|false}
+          #   set_region_access  {"country": "GB|US|ZA|IN|AE|SG", "access": "give|block|normal"}
+          #   set_rollout        {"percent": 0-100}
+          #   set_transfer_limit {"dailyLimit": <integer, local currency>}
+          - name: switch_flag
+            method: POST
+            path: /flags/{flag}/switch
+          - name: set_region_access
+            method: POST
+            path: /flags/{flag}/access
+          - name: set_rollout
+            method: POST
+            path: /flags/{flag}/rollout
+          - name: set_transfer_limit
+            method: PUT
+            path: /limits/{country}
+state:
+  mcp_call_result:
+    type: dict
+    required: false
+    description: Auto-managed MCP call result.
+    auto_managed: true
+prompts: {}
+nodes: []
+edges: []
+guardrails: []

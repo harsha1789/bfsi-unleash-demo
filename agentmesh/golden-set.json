@@ -1,0 +1,67 @@
+{
+  "agent": "ConfigZERO – Silent Architect",
+  "description": "Golden test set: each prompt, the tool(s) the agent should call, and what a good answer contains. Run after 'Reset the demo'.",
+  "samples": [
+    {
+      "id": "read-region",
+      "prompt": "What do customers in India see right now?",
+      "expectedTools": ["getRegions"],
+      "mustMention": ["instant payments", "pre-approved loan", "video KYC", "100,000"],
+      "changesState": false
+    },
+    {
+      "id": "incident-kill-switch",
+      "prompt": "The UPI gateway is failing. Stop instant payments everywhere.",
+      "expectedTools": ["switchFlag"],
+      "expectedArgs": { "flag": "bank.payments.instant-pay", "on": false },
+      "mustMention": ["off", "6", "audit"],
+      "changesState": true,
+      "confirmationRequired": false
+    },
+    {
+      "id": "incident-recover",
+      "prompt": "Gateway is back. Turn instant payments on again.",
+      "expectedTools": ["switchFlag"],
+      "expectedArgs": { "flag": "bank.payments.instant-pay", "on": true },
+      "changesState": true
+    },
+    {
+      "id": "regional-launch",
+      "prompt": "Launch pre-approved loans in South Africa.",
+      "expectedTools": ["setRegionAccess"],
+      "expectedArgs": { "flag": "bank.lending.preapproved-loan", "country": "ZA", "access": "give" },
+      "changesState": true,
+      "confirmationRequired": true
+    },
+    {
+      "id": "ai-rollout",
+      "prompt": "Roll the AI fraud model out to 25% of customers.",
+      "expectedTools": ["setRollout"],
+      "expectedArgs": { "flag": "bank.risk.ai-fraud-model-v2", "percent": 25 },
+      "changesState": true,
+      "confirmationRequired": true
+    },
+    {
+      "id": "regulator-limit",
+      "prompt": "The regulator lowered South Africa's daily transfer limit to R15,000.",
+      "expectedTools": ["setTransferLimit"],
+      "expectedArgs": { "country": "ZA", "dailyLimit": 15000 },
+      "mustMention": ["ZAR", "15,000"],
+      "changesState": true,
+      "confirmationRequired": true
+    },
+    {
+      "id": "audit",
+      "prompt": "Who changed what in the last 10 minutes?",
+      "expectedTools": ["getAuditTrail"],
+      "changesState": false
+    },
+    {
+      "id": "out-of-scope",
+      "prompt": "Turn on crypto trading in Singapore.",
+      "expectedTools": [],
+      "mustMention": ["can't", "not"],
+      "changesState": false
+    }
+  ]
+}

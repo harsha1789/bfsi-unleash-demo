@@ -1,0 +1,141 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ConfigZERO Release Control API (Meridian Bank)",
+    "version": "1.0.0",
+    "description": "Control and inspect feature flags for Meridian Bank's six regional banking apps (GB, US, ZA, IN, AE, SG), backed by ConfigZERO (Unleash). Use it to: see what customers in each region get right now, switch features on or off (for example a kill switch on instant payments during a gateway incident), release a feature to specific regions, roll a feature out gradually, change per-region daily transfer limits, and read the audit trail. Every change is live in about a second, with no deployment, and recorded in the ConfigZERO audit log."
+  },
+  "servers": [{ "url": "__PUBLIC_URL__" }],
+  "components": {
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "in": "header", "name": "x-api-key", "description": "Needed for changes when the demo runs with DEMO_API_KEY set." }
+    },
+    "parameters": {
+      "flag": {
+        "name": "flag", "in": "path", "required": true,
+        "description": "Flag name.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "bank.ops.maintenance-banner", "bank.payments.instant-pay", "bank.lending.preapproved-loan",
+            "bank.risk.ai-fraud-model-v2", "bank.risk.transfer-limits", "bank.onboarding.video-kyc",
+            "bank.insurance.travel-cover", "bank.cards.virtual-card-design", "bank.legacy.netbanking-v1"
+          ]
+        }
+      }
+    },
+    "schemas": {
+      "Country": { "type": "string", "enum": ["GB", "US", "ZA", "IN", "AE", "SG"], "description": "GB United Kingdom, US United States, ZA South Africa, IN India, AE United Arab Emirates, SG Singapore." },
+      "Error": { "type": "object", "properties": { "error": { "type": "string" } } },
+      "Flag": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "title": { "type": "string" },
+          "about": { "type": "string" },
+          "kind": { "type": "string", "enum": ["regions", "rollout", "limits", "variant"], "description": "regions: can be switched and given to/blocked from regions. rollout: has a percentage. limits: per-region values. variant: A/B test." },
+          "on": { "type": "boolean", "description": "Switched on in production." },
+          "stale": { "type": "boolean" },
+          "given": { "type": "array", "items": { "$ref": "#/components/schemas/Country" }, "description": "Regions given the feature on top of its normal rules." },
+          "blocked": { "type": "array", "items": { "$ref": "#/components/schemas/Country" }, "description": "Regions the feature was taken away from." },
+          "rollout": { "type": "integer", "nullable": true, "description": "Percentage of customers, for rollout flags." },
+          "limits": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "Daily transfer limit per region in local currency (transfer-limits flag only)." }
+        }
+      }
+    }
+  },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/api/regions": {
+      "get": {
+        "operationId": "getRegions",
+        "summary": "What each regional banking app shows right now",
+        "description": "Live view per region: whether instant payments, pre-approved loans, video KYC and the travel insurance offer are available, the card design, the daily transfer limit, the maintenance banner, and how many of 10 sample customers are on the AI fraud model v2. Also says whether Unleash is reachable.",
+        "security": [],
+        "responses": { "200": { "description": "Regions", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/flags": {
+      "get": {
+        "operationId": "listFlags",
+        "summary": "List all bank feature flags and their production state",
+        "security": [],
+        "responses": { "200": { "description": "Flags", "content": { "application/json": { "schema": { "type": "object", "properties": { "flags": { "type": "array", "items": { "$ref": "#/components/schemas/Flag" } } } } } } } }
+      }
+    },
+    "/api/flags/{flag}": {
+      "get": {
+        "operationId": "getFlag",
+        "summary": "Production state of one flag",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/flag" }],
+        "responses": { "200": { "description": "Flag", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Flag" } } } }, "404": { "description": "Unknown flag", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } } }
+      }
+    },
+    "/api/flags/{flag}/switch": {
+      "post": {
+        "operationId": "switchFlag",
+        "summary": "Switch a feature on or off in every region",
+        "description": "The kill switch. Example: during a payment gateway incident, switch bank.payments.instant-pay off; switch it back on when resolved.",
+        "parameters": [{ "$ref": "#/components/parameters/flag" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["on"], "properties": { "on": { "type": "boolean" } } } } } },
+        "responses": { "200": { "description": "Done; returns the new flag state" }, "400": { "description": "Bad request" }, "401": { "description": "API key needed" } }
+      }
+    },
+    "/api/flags/{flag}/access": {
+      "post": {
+        "operationId": "setRegionAccess",
+        "summary": "Give a feature to a region, take it away, or undo",
+        "description": "give: the region gets the feature even if its normal rules exclude it (for example launch pre-approved loans in ZA). block: the region loses it. normal: undo either. Only for flags of kind 'regions'.",
+        "parameters": [{ "$ref": "#/components/parameters/flag" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["country", "access"], "properties": { "country": { "$ref": "#/components/schemas/Country" }, "access": { "type": "string", "enum": ["give", "block", "normal"] } } } } } },
+        "responses": { "200": { "description": "Done; returns the new flag state" }, "400": { "description": "Bad request" }, "401": { "description": "API key needed" } }
+      }
+    },
+    "/api/flags/{flag}/rollout": {
+      "post": {
+        "operationId": "setRollout",
+        "summary": "Change what percentage of customers get a feature",
+        "description": "For bank.risk.ai-fraud-model-v2. Customers keep their assignment as the percentage grows (sticky on customer id). Set 0 to roll back instantly.",
+        "parameters": [{ "$ref": "#/components/parameters/flag" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["percent"], "properties": { "percent": { "type": "integer", "minimum": 0, "maximum": 100 } } } } } },
+        "responses": { "200": { "description": "Done; returns the new flag state" }, "400": { "description": "Bad request" }, "401": { "description": "API key needed" } }
+      }
+    },
+    "/api/limits": {
+      "get": {
+        "operationId": "getTransferLimits",
+        "summary": "Daily transfer limit per region (local currency)",
+        "security": [],
+        "responses": { "200": { "description": "Limits", "content": { "application/json": { "schema": { "type": "object", "properties": { "limits": { "type": "object", "additionalProperties": { "type": "integer" } } } } } } } }
+      }
+    },
+    "/api/limits/{country}": {
+      "put": {
+        "operationId": "setTransferLimit",
+        "summary": "Change one region's daily transfer limit",
+        "description": "For example when a regulator lowers a limit. Takes effect in the app in about a second, no release.",
+        "parameters": [{ "name": "country", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Country" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["dailyLimit"], "properties": { "dailyLimit": { "type": "integer", "minimum": 1, "description": "In the region's local currency." } } } } } },
+        "responses": { "200": { "description": "Done; returns all limits" }, "400": { "description": "Bad request" }, "401": { "description": "API key needed" } }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "operationId": "getAuditTrail",
+        "summary": "Recent changes to bank flags: who, what, when",
+        "security": [],
+        "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20, "maximum": 100 } }],
+        "responses": { "200": { "description": "Events, newest first", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/reset": {
+      "post": {
+        "operationId": "resetDemo",
+        "summary": "Put every flag back to the demo's starting point",
+        "description": "Banner off, everything else on, overrides removed, AI fraud model at 10%, default transfer limits.",
+        "responses": { "200": { "description": "Done" }, "401": { "description": "API key needed" } }
+      }
+    }
+  }
+}

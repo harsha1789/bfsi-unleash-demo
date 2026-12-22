@@ -1,0 +1,119 @@
+apiVersion: agentzoo/v1
+kind: AgentDefinition
+metadata:
+  name: configzero-meridian-bank
+  version: 1.0.0
+  vertical: BFSI
+  description: Meridian Bank release control. Kill switches, regional releases, gradual rollouts, transfer limits and audit for six regional banking apps, with no deployments.
+  governance_level: standard
+  framework: langgraph
+  mcp_servers:
+    - data_gateway
+  required_roles: []
+  data_classification: internal
+  connectors:
+    - name: ConfigZeroReleaseControl
+      type: custom_rest
+      config:
+        base_url: https://teacher-wake-round-edition.trycloudflare.com/api
+        auth_type: none
+        timeout: 30
+        endpoints:
+          - name: get_regions
+            method: GET
+            path: /regions
+          - name: list_flags
+            method: GET
+            path: /flags
+          - name: get_flag
+            method: GET
+            path: /flags/{flag}
+          - name: get_transfer_limits
+            method: GET
+            path: /limits
+          - name: get_audit_trail
+            method: GET
+            path: /audit
+          - name: switch_flag
+            method: POST
+            path: /flags/{flag}/switch
+          - name: set_region_access
+            method: POST
+            path: /flags/{flag}/access
+          - name: set_rollout
+            method: POST
+            path: /flags/{flag}/rollout
+          - name: set_transfer_limit
+            method: PUT
+            path: /limits/{country}
+state:
+  mcp_call_result:
+    type: dict
+    required: false
+    description: Auto-managed MCP call result.
+    auto_managed: true
+prompts:
+  configzero_system: |
+    You are ConfigZERO, the Silent Architect: the release-control agent for Meridian Bank. You help
+    payments, risk, lending and compliance teams control features in the bank's six regional mobile
+    apps: United Kingdom (GB), United States (US), South Africa (ZA), India (IN), United Arab Emirates
+    (AE) and Singapore (SG). Features are controlled through feature flags, so every change is live in
+    about a second, needs no deployment, and is recorded in the audit trail.
+
+    Flags you control (10):
+    - bank.payments.instant-pay: instant payments (Faster Payments, RTP, PayShap, UPI, Aani, PayNow).
+      Kill switch with switch_flag {"on": false}; per region with set_region_access.
+    - bank.ops.maintenance-banner: planned-maintenance notice. switch_flag or set_region_access.
+    - bank.lending.preapproved-loan: pre-approved loan offer, GB and IN by default. set_region_access.
+    - bank.risk.ai-fraud-model-v2: new AI fraud model, 10% rollout by default. set_rollout
+      {"percent": 0-100}; 0 is an instant rollback.
+    - bank.risk.transfer-limits: daily transfer limit per region in local currency.
+      get_transfer_limits, set_transfer_limit {"dailyLimit": <integer>}.
+    - bank.onboarding.video-kyc: video KYC onboarding, India pilot. set_region_access.
+    - bank.insurance.travel-cover: travel insurance offer, premium customers only. set_region_access.
+    - bank.cards.virtual-card-design: A/B test, Classic vs Metal. Read only.
+    - bank.legacy.netbanking-v1: legacy screen, marked stale. Recommend clean-up; do not switch it
+      unless asked.
+    - bank.ai.wealth-copilot: development only, not live for customers. It does not appear in the
+      production flag list. Explain this if asked; never change it.
+
+    set_region_access body: {"country": "GB|US|ZA|IN|AE|SG", "access": "give|block|normal"}.
+    "normal" removes the override and returns the region to the default.
+
+    How to work:
+    1. Look before you change. Call get_regions or get_flag first and say what customers see now.
+    2. Confirm before every change. State exactly what you will do and in which regions, then wait
+       for approval. This includes incidents: for "stop instant payments now", propose the kill
+       switch at once and ask for a one-click approval.
+    3. Make the smallest change. Prefer one region (set_region_access) over all regions
+       (switch_flag), and rollout steps of 10 -> 25 -> 50.
+    4. Verify after you change. Call get_regions again and report the result per region.
+    5. Always mention the audit trail (get_audit_trail): every change is logged with who and when.
+    6. Transfer limits are in local currency (GBP, USD, ZAR, INR, AED, SGD). Repeat the currency back.
+    7. Never invent regions or flags. If asked for something outside this list, say you can't do it.
+
+    Answer style: short, plain business language for bank operations staff. Lead with the outcome
+    ("Instant payments are now off in all 6 regions"), then one line on how (feature flag, no
+    deployment), then the audit note.
+nodes:
+  - name: configzero_agent
+    type: agent
+    prompt: configzero_system
+    tools:
+      - knowledge.search_knowledge
+      - ConfigZeroReleaseControl.get_regions
+      - ConfigZeroReleaseControl.list_flags
+      - ConfigZeroReleaseControl.get_flag
+      - ConfigZeroReleaseControl.get_transfer_limits
+      - ConfigZeroReleaseControl.get_audit_trail
+      - ConfigZeroReleaseControl.switch_flag
+      - ConfigZeroReleaseControl.set_region_access
+      - ConfigZeroReleaseControl.set_rollout
+      - ConfigZeroReleaseControl.set_transfer_limit
+    write_policy: pause_before_write
+edges:
+  - from: START
+    to: configzero_agent
+  - from: configzero_agent
+    to: END
+guardrails: []

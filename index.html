@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigZERO Live Demo</title>
+<style>
+:root {
+  --bg: #EEF2F7; --panel: #FFFFFF; --ink: #0E1A2B; --muted: #5B6B80; --line: #DCE3EC;
+  --brand: #0B3D91; --brand-2: #1366D6; --brand-soft: #E6EEFB; --ok: #12805C; --ok-soft: #E3F4EC;
+  --down: #B42318; --down-soft: #FDECEA; --warn: #FFF4D6; --warn-ink: #7A5200; --flash: #F5B700;
+  --ai: #6B3FD4; --ai-soft: #EFE9FC; --gold: #B7791F;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+header { background: var(--brand); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+header h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+header h1 span { opacity: .75; font-weight: 400; }
+header a { color: #fff; font-size: 14px; font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.15); }
+.status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #5BE3A8; }
+.status.down { background: var(--down); }
+.status.down::before { background: #fff; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
+.stat { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-variant-numeric: tabular-nums; color: var(--muted); }
+.stat b { color: var(--ink); font-size: 15px; }
+main { padding: 14px 24px 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.app { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: grid; align-content: start; box-shadow: 0 1px 2px rgba(14,26,43,.04); }
+.app.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 4px var(--flash); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.top b { color: var(--ink); font-size: 15px; }
+.tier { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 4px; background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+.tier.premium { background: #FBF1DE; color: var(--gold); }
+.banner { background: var(--warn); color: var(--warn-ink); font-size: 12px; font-weight: 600; padding: 7px 14px; }
+.body { padding: 14px; display: grid; gap: 12px; }
+.balance small { color: var(--muted); font-size: 12px; }
+.balance div { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pay { border: 0; border-radius: 10px; padding: 11px; font: inherit; font-size: 14px; font-weight: 700; background: var(--brand-2); color: #fff; cursor: default; }
+.pay.off { background: var(--down-soft); color: var(--down); }
+.limit { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.limit b { color: var(--ink); }
+.row { display: flex; gap: 10px; align-items: stretch; }
+.card { flex: 0 0 108px; height: 68px; border-radius: 10px; padding: 8px; color: #fff; font-size: 10px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(135deg, #1366D6, #0B3D91); }
+.card.metal { background: linear-gradient(135deg, #8A94A6, #2B3240); }
+.card b { font-size: 11px; letter-spacing: .08em; }
+.offers { display: grid; gap: 6px; flex: 1; align-content: start; }
+.offer { font-size: 12px; font-weight: 600; padding: 6px 9px; border-radius: 8px; }
+.offer.loan { background: var(--ok-soft); color: var(--ok); }
+.offer.kyc { background: var(--brand-soft); color: var(--brand); }
+.offer.travel { background: #FBF1DE; color: var(--gold); }
+.offer.none { color: var(--muted); font-weight: 400; padding-left: 0; }
+.fraud { background: var(--ai-soft); border-radius: 10px; padding: 8px 10px; display: grid; gap: 6px; font-size: 12px; color: var(--ai); }
+.dots { display: flex; gap: 5px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ai); }
+.dots i.on { background: var(--ai); }
+.legacy { font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+footer { padding: 0 24px 24px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 600px) { header, main, .stats, footer { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>ConfigZERO <span>· Silent Architect · Meridian Bank, 6 regional apps live</span></h1>
+  <span class="status" id="status">Connected to ConfigZERO</span>
+  <a href="/control" target="mb-control">Remote control →</a>
+</header>
+<div class="stats" id="stats"></div>
+<main id="grid"></main>
+<footer>Each card is one regional banking app asking ConfigZERO which features its customer gets (context: country, tier, userId; production; refreshed every second). The AI fraud row shows 10 sample customers per region. Transfer limits come from a flag payload, not a release.</footer>
+<script>
+const grid = document.getElementById('grid');
+const statsEl = document.getElementById('stats');
+const statusEl = document.getElementById('status');
+let previous = {};
+const fmt = (n) => Number(n).toLocaleString('en-US');
+
+function card(r) {
+  const f = r.features;
+  const dots = Array.from({ length: f.aiFraudModelV2.customers }, (_, i) => `<i class="${i < f.aiFraudModelV2.onV2 ? 'on' : ''}"></i>`).join('');
+  const offers = [
+    f.preapprovedLoan ? `<div class="offer loan">✓ Pre-approved loan ${r.symbol}${fmt(r.balance > 100000 ? 500000 : 5000)}</div>` : '',
+    f.videoKyc ? '<div class="offer kyc">🎥 Open an account by video KYC</div>' : '',
+    f.travelCover ? '<div class="offer travel">✈ Travel insurance, 20% off</div>' : '',
+  ].join('');
+  return `
+    <div class="top"><b>${r.name}</b><span class="tier ${r.tier}">${r.tier}</span></div>
+    ${f.maintenanceBanner ? '<div class="banner">⚠ Planned maintenance tonight 01:00–02:00. Card payments are not affected.</div>' : ''}
+    <div class="body">
+      <div class="balance"><small>Current account · ${r.currency}</small><div>${r.symbol}${fmt(r.balance)}</div></div>
+      ${f.instantPay ? `<button class="pay" tabindex="-1">⚡ Pay instantly · ${r.rail}</button>` : `<button class="pay off" tabindex="-1">Instant payments temporarily unavailable</button>`}
+      <div class="limit">Daily transfer limit <b>${f.dailyTransferLimit ? r.symbol + fmt(f.dailyTransferLimit) : '—'}</b></div>
+      <div class="row">
+        <div class="card ${f.cardDesign === 'Metal' ? 'metal' : ''}"><b>MERIDIAN</b><span>•••• 4021 · ${f.cardDesign}</span></div>
+        <div class="offers">${offers || '<div class="offer none">No offers right now</div>'}</div>
+      </div>
+      <div class="fraud"><span>🛡 AI fraud model v2: <b>${f.aiFraudModelV2.onV2} of ${f.aiFraudModelV2.customers}</b> customers</span><div class="dots">${dots}</div></div>
+      ${f.legacyNetbankingV1 ? '<div class="legacy">Statements (netbanking v1, legacy)</div>' : ''}
+    </div>`;
+}
+
+const stat = (label, n, total) => `<span class="stat">${label} <b>${n}/${total}</b></span>`;
+
+async function tick() {
+  try {
+    const res = await fetch('/api/regions', { cache: 'no-store' });
+    const { connected, lastSuccess, regions } = await res.json();
+    statusEl.classList.toggle('down', !connected);
+    statusEl.textContent = connected ? 'Connected to ConfigZERO'
+      : `ConfigZERO unreachable · apps still serving last known flags${lastSuccess ? ' from ' + new Date(lastSuccess).toLocaleTimeString() : ''}`;
+    const n = regions.length;
+    const count = (key) => regions.filter((r) => r.features[key]).length;
+    const v2 = regions.reduce((a, r) => a + r.features.aiFraudModelV2.onV2, 0);
+    const all = regions.reduce((a, r) => a + r.features.aiFraudModelV2.customers, 0);
+    statsEl.innerHTML =
+      stat('Instant pay', count('instantPay'), n) + stat('Pre-approved loans', count('preapprovedLoan'), n) +
+      stat('Video KYC', count('videoKyc'), n) + stat('Travel cover', count('travelCover'), n) +
+      stat('AI fraud v2 customers', v2, all) + stat('Banner', count('maintenanceBanner'), n);
+    regions.forEach((r) => {
+      let el = document.getElementById('r-' + r.country);
+      if (!el) { el = document.createElement('article'); el.id = 'r-' + r.country; el.className = 'app'; grid.appendChild(el); }
+      const key = JSON.stringify(r.features);
+      if (previous[r.country] !== key) {
+        el.innerHTML = card(r);
+        if (previous[r.country] !== undefined) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+        previous[r.country] = key;
+      }
+    });
+  } catch {
+    statusEl.classList.add('down');
+    statusEl.textContent = 'Demo server stopped';
+  }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

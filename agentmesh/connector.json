@@ -1,0 +1,31 @@
+{
+  "name": "configzero-release-control",
+  "displayName": "ConfigZERO – Silent Architect: Release Control",
+  "description": "Inspect and change feature flags for Meridian Bank's six regional banking apps (GB, US, ZA, IN, AE, SG), backed by ConfigZERO (Unleash): kill switches, regional releases, gradual rollouts, per-region transfer limits and the audit trail. Every change is live in about a second with no deployment.",
+  "vertical": "BFSI",
+  "type": "openapi",
+  "openapiUrl": "{{PUBLIC_URL}}/openapi.json",
+  "baseUrl": "{{PUBLIC_URL}}",
+  "auth": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "x-api-key",
+    "value": "{{DEMO_API_KEY}}",
+    "requiredFor": "changes only (POST/PUT); reads are open"
+  },
+  "tools": [
+    { "operationId": "getRegions", "method": "GET", "path": "/api/regions", "readOnly": true, "description": "What each regional banking app shows right now." },
+    { "operationId": "listFlags", "method": "GET", "path": "/api/flags", "readOnly": true, "description": "All bank feature flags and their production state." },
+    { "operationId": "getFlag", "method": "GET", "path": "/api/flags/{flag}", "readOnly": true, "description": "One flag's production state." },
+    { "operationId": "switchFlag", "method": "POST", "path": "/api/flags/{flag}/switch", "readOnly": false, "description": "Switch a feature on or off in every region (kill switch)." },
+    { "operationId": "setRegionAccess", "method": "POST", "path": "/api/flags/{flag}/access", "readOnly": false, "description": "Give a feature to a region, take it away, or undo." },
+    { "operationId": "setRollout", "method": "POST", "path": "/api/flags/{flag}/rollout", "readOnly": false, "description": "Change the percentage of customers on the AI fraud model v2." },
+    { "operationId": "getTransferLimits", "method": "GET", "path": "/api/limits", "readOnly": true, "description": "Daily transfer limit per region." },
+    { "operationId": "setTransferLimit", "method": "PUT", "path": "/api/limits/{country}", "readOnly": false, "description": "Change one region's daily transfer limit." },
+    { "operationId": "getAuditTrail", "method": "GET", "path": "/api/audit", "readOnly": true, "description": "Recent changes: who, what, when." },
+    { "operationId": "resetDemo", "method": "POST", "path": "/api/reset", "readOnly": false, "description": "Put every flag back to the demo's starting point." }
+  ],
+  "healthCheck": "{{PUBLIC_URL}}/healthz",
+  "owner": "Zensar hackathon team",
+  "tags": ["bfsi", "banking", "insurance", "feature-flags", "unleash", "release-management"]
+}

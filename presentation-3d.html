@@ -1,0 +1,556 @@
+<title>Meridian Bank in 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: full-bleed WebGL stage, one presenter panel bottom-left, controls bottom-right. Single dark look by choice. */
+:root {
+  --ink: #0A1322;
+  --panel: rgba(16, 30, 52, 0.86);
+  --line: rgba(150, 180, 220, 0.18);
+  --fg: #E9EFF8;
+  --muted: #A3B4CC;
+  --teal: #45D0C0;
+  --brass: #E2B857;
+  --red: #F26B5B;
+  --violet: #A794F7;
+  --display: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --text: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--fg); font-family: var(--text); overflow: hidden; }
+#stage { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; text-align: center; font-size: 13px; line-height: 1.25; color: var(--fg); text-shadow: 0 1px 6px rgba(0,0,0,0.8); transition: opacity 300ms; }
+.lbl b { font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.3px; display: block; }
+.lbl span { color: var(--muted); font-size: 12px; }
+.lbl.big b { font-size: 18px; }
+.lbl.val b { font-size: 20px; font-variant-numeric: tabular-nums; }
+header.brand { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 18px); left: max(20px, env(safe-area-inset-left, 0px)); right: max(20px, env(safe-area-inset-right, 0px)); display: flex; justify-content: space-between; align-items: center; gap: 12px; pointer-events: none; }
+.brand .mark { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; }
+.brand .mark i { font-style: normal; color: var(--brass); }
+.brand .count { font-family: var(--display); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#panel { position: fixed; left: max(20px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); width: min(560px, calc(100% - 40px)); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px 18px; backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 10px; }
+#eyebrow { font-family: var(--display); font-size: 12px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; color: var(--teal); }
+#title { font-family: var(--display); font-size: clamp(24px, 3.2vw, 36px); line-height: 1.08; font-weight: 700; text-wrap: balance; margin: 0; }
+#body { font-size: 15px; line-height: 1.5; color: var(--muted); margin: 0; max-width: 62ch; }
+#chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chip { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); min-width: 0; }
+.chip strong { font-family: var(--display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip small { font-size: 11px; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+.chip.teal strong { color: var(--teal); } .chip.brass strong { color: var(--brass); } .chip.red strong { color: var(--red); } .chip.violet strong { color: var(--violet); }
+#controls { position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.btns { display: flex; gap: 8px; }
+.btns button { font: 600 14px var(--text); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; min-width: 44px; }
+.btns button:hover { border-color: var(--teal); }
+.btns button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#dots { display: flex; gap: 6px; }
+#dots button { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: none; background: rgba(255,255,255,0.22); cursor: pointer; }
+#dots button[aria-current="true"] { background: var(--teal); width: 26px; border-radius: 6px; }
+#dots button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#fallback { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+#fallback[hidden] { display: none; }
+@media (max-width: 720px) {
+  #panel { bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); padding: 16px 18px 14px; }
+  #body { font-size: 14px; }
+  .chip strong { font-size: 18px; }
+  #controls { left: max(20px, env(safe-area-inset-left, 0px)); flex-direction: row; justify-content: space-between; align-items: center; }
+  #dots { flex-wrap: wrap; max-width: 50%; }
+  .lbl span { display: none; }
+}
+</style>
+
+<canvas id="stage" aria-label="3D view of Meridian Bank's six regional apps and the ConfigZERO release-control flow"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<header class="brand"><div class="mark">Meridian Bank <i>×</i> ConfigZERO</div><div class="count" id="count">1 / 12</div></header>
+<section id="panel" aria-live="polite">
+  <div id="eyebrow"></div>
+  <h1 id="title"></h1>
+  <p id="body"></p>
+  <div id="chips"></div>
+</section>
+<nav id="controls" aria-label="Slides">
+  <div id="dots"></div>
+  <div class="btns">
+    <button id="prev" type="button" aria-label="Previous slide">←</button>
+    <button id="play" type="button" aria-label="Play automatically">Play</button>
+    <button id="next" type="button" aria-label="Next slide">→</button>
+  </div>
+</nav>
+<div id="fallback" hidden>The 3D view could not start in this browser. Use ← and → to read the slides.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = { ink: 0x0A1322, teal: 0x45D0C0, brass: 0xE2B857, red: 0xF26B5B, violet: 0xA794F7, screen: 0x1D3150, body: 0x22324D, on: 0x2BA894, white: 0xE9EFF8, dim: 0x3A4A66 };
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const REGIONS = [
+    { code: 'GB', name: 'United Kingdom', rail: 'Faster Payments', cur: 'GBP', sym: '£', limit: 10000 },
+    { code: 'US', name: 'United States', rail: 'RTP', cur: 'USD', sym: '$', limit: 15000 },
+    { code: 'ZA', name: 'South Africa', rail: 'PayShap', cur: 'ZAR', sym: 'R', limit: 25000 },
+    { code: 'IN', name: 'India', rail: 'UPI', cur: 'INR', sym: '₹', limit: 100000 },
+    { code: 'AE', name: 'UAE', rail: 'Aani', cur: 'AED', sym: 'AED ', limit: 50000 },
+    { code: 'SG', name: 'Singapore', rail: 'PayNow', cur: 'SGD', sym: 'S$', limit: 20000 },
+  ];
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+  // ---------- slide text ----------
+  const SLIDES = [
+    { eyebrow: 'ConfigZERO · Silent Architect', title: 'Six regional bank apps, one release-control layer',
+      body: 'Meridian Bank runs mobile apps in six regions. ConfigZERO changes what customers see in each one, live, with no deployment and a full audit trail.',
+      chips: [['6', 'regional apps', 'teal'], ['10', 'bank features', 'brass'], ['0', 'deploys', 'violet']] },
+    { eyebrow: 'The problem', title: 'Today, every business change rides the release train',
+      body: 'A kill switch, a regional launch or a regulator’s new limit waits behind a change ticket, a CAB review and a deploy window, the same path as new code.',
+      chips: [['4', 'gates per change', 'red'], ['1', 'switch with ConfigZERO', 'teal']] },
+    { eyebrow: 'How it works', title: 'An agent asks, ConfigZERO decides, the apps follow',
+      body: 'Staff talk to the AgentMesh agent. It calls the ConfigZERO API through an approved connector. ConfigZERO serves the decision to each regional app in about a second.',
+      chips: [['10', 'API tools for the agent', 'violet'], ['~1s', 'to every app', 'teal']] },
+    { eyebrow: 'Moment 1 · Kill switch', title: '“The UPI gateway is failing. Stop instant payments.”',
+      body: 'One switch turns instant payments off in all six apps. Customers see “temporarily unavailable” instead of failed transfers. Back on when the gateway recovers.',
+      chips: [['6 / 6', 'apps paused', 'red'], ['~1s', 'end to end', 'teal'], ['0', 'hotfixes', 'violet']] },
+    { eyebrow: 'Moment 2 · Release by region', title: 'Pre-approved loans go live one region at a time',
+      body: 'Loans start in the UK and India. Adding South Africa is one rule change: country IN [GB, IN, ZA]. Every other region stays as it was.',
+      chips: [['2 → 3', 'regions with loans', 'brass'], ['1', 'rule changed', 'teal']] },
+    { eyebrow: 'Moment 3 · AI rollout', title: 'The new fraud model reaches customers in safe steps',
+      body: 'AI fraud model v2 starts at 10% of customers. The same customers stay on as it grows (sticky). If false positives spike, 0% is an instant rollback.',
+      chips: [['', 'customers on model v2', 'violet', 'live'], ['10 → 25 → 50 → 0', 'rollout steps', 'teal']] },
+    { eyebrow: 'Moment 4 · Regulator', title: 'A new transfer limit is a value, not a release',
+      body: 'Daily transfer limits live on one flag, per region and in local currency. South Africa’s regulator lowers the limit, and the ZA app shows it straight away.',
+      chips: [['', 'ZA daily limit', 'brass', 'live'], ['0', 'code changes', 'teal']] },
+    { eyebrow: 'The agent workflow', title: 'Every change runs the same six steps',
+      body: 'Understand the request, score the risk, get a human yes, act, check every app, then write the audit note. Only an incident kill switch skips the wait for approval.',
+      chips: [['', 'current step', 'violet', 'live'], ['1', 'human checkpoint', 'brass']] },
+    { eyebrow: 'Audit and compliance', title: 'Who changed what, when, and why it applies',
+      body: 'Each change lands in the audit trail with a real timestamp. The Playground explains why a customer in ZA on the premium tier sees what they see.',
+      chips: [['100%', 'of changes logged', 'teal'], ['1', 'place to look', 'brass']] },
+    { eyebrow: 'Resilience', title: 'If ConfigZERO goes down, the apps keep working',
+      body: 'Each app keeps the last settings it received. The service can restart without customers noticing, and new changes resume when it is back.',
+      chips: [['6 / 6', 'apps still serving', 'teal'], ['0', 'customer impact', 'violet']] },
+    { eyebrow: 'Built in AgentMesh', title: 'The Silent Architect is assembled and tested in AgentMesh',
+      body: 'One agent, four parts: the ConfigZERO connector with 10 API tools, a BFSI knowledge collection, instructions that make it confirm before acting, and 8 golden tests. Then AgentMesh deploys it and serves the chat.',
+      chips: [['10', 'connector tools', 'violet'], ['', 'golden tests passing', 'teal', 'live'], ['1', 'serving channel', 'brass']] },
+    { eyebrow: 'Summary', title: 'Six regions, ten features, zero deploys, full audit',
+      body: 'Kill switches, regional launches, AI rollouts and regulator limits, run by an agent with a human in the loop. BFSI is 45.6% of Zensar revenue (Q4 FY26), so this is where it matters most.',
+      chips: [['6', 'regions', 'teal'], ['10', 'features', 'brass'], ['0', 'deploys', 'violet'], ['100%', 'audited', 'red']] },
+  ];
+
+  // ---------- panel ----------
+  const $ = (id) => document.getElementById(id);
+  let liveChip = null;
+  function renderPanel(i) {
+    const s = SLIDES[i];
+    $('eyebrow').textContent = s.eyebrow;
+    $('title').textContent = s.title;
+    $('body').textContent = s.body;
+    $('count').textContent = (i + 1) + ' / ' + SLIDES.length;
+    const chips = $('chips'); chips.textContent = ''; liveChip = null;
+    s.chips.forEach(([v, l, tone, live]) => {
+      const d = document.createElement('div'); d.className = 'chip ' + tone;
+      const st = document.createElement('strong'); st.textContent = v || '–';
+      const sm = document.createElement('small'); sm.textContent = l;
+      d.append(st, sm); chips.append(d);
+      if (live) liveChip = st;
+    });
+    [...$('dots').children].forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+  }
+  SLIDES.forEach((s, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Slide ' + (i + 1) + ': ' + s.eyebrow);
+    b.addEventListener('click', () => go(i)); $('dots').append(b);
+  });
+
+  // ---------- three.js ----------
+  let renderer = null;
+  if (window.THREE) { try { renderer = new THREE.WebGLRenderer({ canvas: $('stage'), antialias: true }); } catch (e) { renderer = null; } }
+  if (!renderer) {
+    $('fallback').hidden = false;
+    let k = 0; const show = (i) => { k = (i + SLIDES.length) % SLIDES.length; renderPanel(k); };
+    $('prev').addEventListener('click', () => show(k - 1));
+    $('next').addEventListener('click', () => show(k + 1));
+    [...$('dots').children].forEach((b, j) => b.addEventListener('click', () => show(j)));
+    window.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(k + 1); else if (e.key === 'ArrowLeft') show(k - 1); });
+    $('play').hidden = true; show(0); return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(C.ink);
+  scene.fog = new THREE.Fog(C.ink, 30, 75);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
+  camera.position.set(0, 10, 18);
+  scene.add(new THREE.AmbientLight(0x8fa6c8, 0.55));
+  const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(6, 12, 8); scene.add(key);
+  const rim = new THREE.PointLight(C.teal, 1.2, 30); rim.position.set(0, 2, 0); scene.add(rim);
+
+  const grid = new THREE.GridHelper(140, 70, 0x1E3354, 0x14243F); grid.position.y = -4.2; scene.add(grid);
+
+  // dust
+  (function () {
+    const g = new THREE.BufferGeometry(); const n = 600; const p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { p[i*3] = (Math.random() - 0.5) * 120; p[i*3+1] = Math.random() * 30 - 4; p[i*3+2] = (Math.random() - 0.5) * 120; }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x4b6a96, size: 0.08, transparent: true, opacity: 0.6 })));
+  })();
+
+  const mat = (color, emissive, ei) => new THREE.MeshStandardMaterial({ color, emissive: emissive || 0x000000, emissiveIntensity: ei || 0, roughness: 0.45, metalness: 0.2 });
+
+  // labels
+  const labelsEl = $('labels');
+  const labels = [];
+  function addLabel(pos, title, sub, group, cls) {
+    const el = document.createElement('div'); el.className = 'lbl' + (cls ? ' ' + cls : '');
+    const b = document.createElement('b'); b.textContent = title; el.append(b);
+    const s = document.createElement('span'); s.textContent = sub || ''; el.append(s);
+    labelsEl.append(el);
+    const L = { el, b, s, pos: pos.clone ? pos.clone() : pos, group, obj: null };
+    labels.push(L); return L;
+  }
+
+  // core
+  const core = new THREE.Group(); scene.add(core);
+  const coreMat = mat(0x1B3A4F, C.teal, 0.6);
+  const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.2, 6), coreMat); core.add(coreMesh);
+  const ringMat = new THREE.MeshBasicMaterial({ color: C.teal, transparent: true, opacity: 0.85 });
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.05, 8, 80), ringMat); ring1.rotation.x = Math.PI / 2; core.add(ring1);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.03, 8, 80), ringMat); ring2.rotation.x = Math.PI / 2.4; core.add(ring2);
+  const coreLabel = addLabel(new THREE.Vector3(0, 2.0, 0), 'ConfigZERO', 'flags · rules · audit', ['core'], 'big');
+
+  // phones
+  const phones = REGIONS.map((r, i) => {
+    const a = -Math.PI / 2 + i * (Math.PI * 2 / 6) + Math.PI / 6;
+    const pos = new THREE.Vector3(Math.cos(a) * 7, 0, Math.sin(a) * 7);
+    const g = new THREE.Group(); g.position.copy(pos); scene.add(g);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.16), mat(C.body)));
+    const scrMat = new THREE.MeshBasicMaterial({ color: C.on });
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 2.1), scrMat); s1.position.z = 0.085; g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 2.1), scrMat); s2.position.z = -0.085; s2.rotation.y = Math.PI; g.add(s2);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.08, 48), new THREE.MeshBasicMaterial({ color: C.teal, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = -1.35; g.add(halo);
+    g.lookAt(pos.x * 3, 0, pos.z * 3);
+    const lbl = addLabel(new THREE.Vector3(pos.x, 1.75, pos.z), r.code + ' · ' + r.name, r.rail, ['phones']);
+    return { g, scrMat, halo, pos, lbl, color: new THREE.Color(C.on), target: new THREE.Color(C.on), pulse: 0 };
+  });
+  function setPhone(i, color, sub) { phones[i].target.set(color); if (sub !== undefined) phones[i].lbl.s.textContent = sub; }
+  function pulsePhone(i) { phones[i].pulse = 1; }
+
+  // agent + connector (above core)
+  const agentG = new THREE.Group(); agentG.position.set(0, 6.5, 0); scene.add(agentG);
+  const agentMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), mat(0x2B2350, C.violet, 0.7)); agentG.add(agentMesh);
+  const connMesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.9), mat(0x23324E, C.violet, 0.25)); connMesh.position.set(0, 3.7, 0); scene.add(connMesh);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 5.3, 6), new THREE.MeshBasicMaterial({ color: C.violet, transparent: true, opacity: 0.35 })); stalk.position.set(0, 3.6, 0); scene.add(stalk);
+  addLabel(new THREE.Vector3(0, 7.9, 0), 'AgentMesh agent', 'Silent Architect', ['agent'], 'big');
+  addLabel(new THREE.Vector3(1.0, 4.4, 0), 'Connector', 'HTTPS + API key', ['agent']);
+
+  // audit stack (under core)
+  const auditG = new THREE.Group(); auditG.position.set(0, -2.2, 0); scene.add(auditG);
+  const AUDIT = [['agent', 'instant-pay → OFF, all 6'], ['agent', 'instant-pay → ON, all 6'], ['ops lead', 'loans → +ZA'], ['risk', 'fraud model → 25%'], ['compliance', 'ZA limit → R15,000']];
+  const slabs = AUDIT.map((a, i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.8), new THREE.MeshStandardMaterial({ color: 0x2A3F62, emissive: C.brass, emissiveIntensity: 0.12, transparent: true, opacity: 0 }));
+    m.position.y = -i * 0.42; auditG.add(m);
+    const L = addLabel(new THREE.Vector3(2.4, -2.2 - i * 0.42 + 0.2, 0.9), a[1], 'by ' + a[0], ['audit']);
+    L.el.style.transform = 'translate(0, -50%)'; L.el.style.textAlign = 'left';
+    return { m, L };
+  });
+
+  // problem lanes (z = 30)
+  const PZ = 30;
+  const probG = new THREE.Group(); probG.position.set(0, 0, PZ); scene.add(probG);
+  const GATES = ['Change ticket', 'CAB review', 'Deploy window', 'Release'];
+  GATES.forEach((g, i) => {
+    const x = -7.5 + i * 5;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 1.3), mat(0x3A2C35, C.red, 0.25)); b.position.set(x, 1.8, 0); probG.add(b);
+    addLabel(new THREE.Vector3(x, 3.0, PZ), g, i === 0 ? 'today' : '', ['problem']);
+  });
+  const fast = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 1.3), mat(0x18403E, C.teal, 0.45)); fast.position.set(0, -1.8, 0); probG.add(fast);
+  addLabel(new THREE.Vector3(0, -0.6, PZ), 'One switch', 'with ConfigZERO', ['problem'], 'big');
+  [1.8, -1.8].forEach((y) => { const l = new THREE.Mesh(new THREE.BoxGeometry(19, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: y > 0 ? C.red : C.teal, transparent: true, opacity: 0.4 })); l.position.set(0, y, 0); probG.add(l); });
+
+  // AI grid (x = 30)
+  const AX = 30;
+  const dots = [];
+  const order = Array.from({ length: 60 }, (_, i) => i).sort(() => Math.random() - 0.5);
+  const rank = new Array(60); order.forEach((v, i) => { rank[v] = i; });
+  for (let i = 0; i < 60; i++) {
+    const c = i % 10, r = Math.floor(i / 10);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), new THREE.MeshStandardMaterial({ color: C.dim, emissive: C.violet, emissiveIntensity: 0 }));
+    m.position.set(AX - 4.05 + c * 0.9, -2.0 + r * 0.9, Math.sin(c * 0.7 + r) * 0.3);
+    scene.add(m); dots.push({ m, on: 0 });
+  }
+  addLabel(new THREE.Vector3(AX, 3.6, 0), '60 sample customers', 'purple = on AI fraud model v2', ['ai'], 'big');
+  const aiPct = addLabel(new THREE.Vector3(AX + 5.6, 0.4, 0), '10%', 'rollout', ['ai'], 'val');
+
+  // limit pillars (x = -30)
+  const LX = -30;
+  const pillars = REGIONS.map((r, i) => {
+    const x = LX - 5.5 + i * 2.2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.2), mat(r.code === 'ZA' ? 0x4A3B1E : 0x22385A, r.code === 'ZA' ? C.brass : C.teal, r.code === 'ZA' ? 0.35 : 0.18));
+    m.position.set(x, -2.5, 0); scene.add(m);
+    const L = addLabel(new THREE.Vector3(x, 1.4, 0), r.sym + fmt(r.limit), r.code + ' · ' + r.cur, ['limits'], 'val');
+    return { m, L, h: 3, x };
+  });
+  function setPillar(p, h) { p.h = h; p.m.scale.y = h; p.m.position.y = -2.5 + h / 2; p.L.pos.y = -2.5 + h + 0.55; }
+  pillars.forEach((p) => setPillar(p, 3));
+  addLabel(new THREE.Vector3(LX, 3.9, 0), 'Daily transfer limit', 'local currency · heights not comparable across regions', ['limits'], 'big');
+
+  // workflow ring (z = -30)
+  const WZ = -30;
+  const STEPS = [['Understand', 'read the request, check current state'], ['Score risk', 'blast radius + written reason'], ['Human yes', 'confirm before changing'], ['Act', 'call the ConfigZERO API'], ['Verify', 'check all 6 apps'], ['Audit', 'who, what, when']];
+  const nodes = STEPS.map((s, i) => {
+    const a = Math.PI / 2 - i * (Math.PI * 2 / 6);
+    const pos = new THREE.Vector3(Math.cos(a) * 5, Math.sin(a) * 3.6, WZ);
+    const isHuman = i === 2;
+    const m = new THREE.Mesh(isHuman ? new THREE.OctahedronGeometry(0.75) : new THREE.SphereGeometry(0.62, 24, 18), mat(isHuman ? 0x4A3B1E : 0x2B2350, isHuman ? C.brass : C.violet, 0.25));
+    m.position.copy(pos); scene.add(m);
+    const L = addLabel(new THREE.Vector3(pos.x, pos.y + 1.05, WZ), (i + 1) + '. ' + s[0], s[1], ['flow']);
+    return { m, pos, L };
+  });
+  (function () {
+    const pts = []; for (let i = 0; i <= 96; i++) { const a = Math.PI / 2 - i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 5, Math.sin(a) * 3.6, WZ)); }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.violet, transparent: true, opacity: 0.35 })));
+  })();
+  const token = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshBasicMaterial({ color: C.white })); scene.add(token);
+  addLabel(new THREE.Vector3(0, 0.2, WZ), 'Silent Architect', 'one loop per change', ['flow'], 'big');
+
+  // AgentMesh assembly (x = -28, z = 26): behind the other cameras; its own camera looks away from the rest
+  const MX = -28, MZ = 26;
+  const meshCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.3), mat(0x2B2350, C.violet, 0.8)); meshCore.position.set(MX, 0.4, MZ); scene.add(meshCore);
+  addLabel(new THREE.Vector3(MX, 2.3, MZ), 'Silent Architect agent', 'AgentMesh · BFSI', ['mesh'], 'big');
+  const PARTS = [['Connector', '10 ConfigZERO tools', C.violet], ['Knowledge', 'configzero-bfsi', C.teal], ['Instructions', 'confirm before acting', C.brass], ['Golden set', '8 test prompts', C.teal], ['Deploy', 'serving channel', C.brass]];
+  const parts = PARTS.map((q, i) => {
+    const a = Math.PI / 2 + i * (Math.PI * 2 / PARTS.length);
+    const home = new THREE.Vector3(MX + Math.cos(a) * 4.2, 0.4 + Math.sin(a) * 2.6, MZ);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x23324E, emissive: q[2], emissiveIntensity: 0.15, transparent: true, opacity: 0.25 }));
+    m.position.copy(home); scene.add(m);
+    const L = addLabel(new THREE.Vector3(home.x, home.y + 0.95, MZ), q[0], q[1], ['mesh']);
+    return { m, home, L, color: q[2] };
+  });
+  const meshOrbit = (function () { const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(MX + Math.cos(a) * 4.2, 0.4 + Math.sin(a) * 2.6, MZ)); } const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: C.violet, transparent: true, opacity: 0.3 })); scene.add(l); return l; })();
+
+  // ---------- particle flows ----------
+  const POOL = [];
+  const pGeo = new THREE.SphereGeometry(0.1, 10, 8);
+  for (let i = 0; i < 220; i++) { const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: C.teal, transparent: true })); m.visible = false; scene.add(m); POOL.push({ m, live: false }); }
+  function flow(a, b, color, dur, lift) {
+    const p = POOL.find((q) => !q.live); if (!p) return;
+    p.live = true; p.a = a.clone(); p.b = b.clone(); p.t = 0; p.dur = dur || 1.2;
+    p.c = a.clone().add(b).multiplyScalar(0.5); p.c.y += (lift === undefined ? 2 : lift);
+    p.m.material.color.set(color); p.m.material.opacity = 1; p.m.visible = true;
+  }
+  function stepFlows(dt) {
+    for (const p of POOL) {
+      if (!p.live) continue;
+      p.t += dt / p.dur;
+      if (p.t >= 1) { p.live = false; p.m.visible = false; if (p.onEnd) { const f = p.onEnd; p.onEnd = null; f(); } continue; }
+      const t = p.t, u = 1 - t;
+      p.m.position.set(u*u*p.a.x + 2*u*t*p.c.x + t*t*p.b.x, u*u*p.a.y + 2*u*t*p.c.y + t*t*p.b.y, u*u*p.a.z + 2*u*t*p.c.z + t*t*p.b.z);
+      p.m.material.opacity = Math.min(1, (1 - t) * 3);
+    }
+  }
+  function clearFlows() { POOL.forEach((p) => { p.live = false; p.m.visible = false; p.onEnd = null; }); }
+  const CORE = new THREE.Vector3(0, 0.6, 0), CONN = new THREE.Vector3(0, 3.7, 0), AGENT = new THREE.Vector3(0, 6.5, 0);
+  const phoneTop = (i) => phones[i].pos.clone().add(new THREE.Vector3(0, 0.6, 0));
+
+  // ---------- scenes ----------
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  let emitAcc = 0;
+  function every(dt, rate, fn) { emitAcc += dt; while (emitAcc > rate) { emitAcc -= rate; fn(); } }
+  function allPhones(color, sub) { phones.forEach((p, i) => setPhone(i, color, sub)); }
+  function railSub(i) { return REGIONS[i].rail; }
+
+  const SCENES = [
+    { cam: V(0, 10, 18), look: V(0, 0, 0), groups: ['core', 'phones'],
+      enter() { phones.forEach((p, i) => setPhone(i, C.on, railSub(i))); },
+      update(t, dt) { every(dt, 0.16, () => { const i = Math.floor(Math.random() * 6); flow(CORE, phoneTop(i), C.teal, 1.1, 2.2); }); } },
+    { cam: V(0, 2.6, PZ + 13), look: V(0, 0, PZ), groups: ['problem'],
+      update(t, dt) {
+        every(dt, 0.9, () => {
+          flow(V(-11, 1.8, PZ), V(11, 1.8, PZ), C.red, 7.5, 0);
+          flow(V(-11, -1.8, PZ), V(11, -1.8, PZ), C.teal, 1.1, 0);
+        });
+      } },
+    { cam: V(10, 6.5, 14), look: V(0, 2.6, 0), groups: ['core', 'phones', 'agent'],
+      enter() { phones.forEach((p, i) => setPhone(i, C.on, railSub(i))); },
+      update(t, dt) {
+        every(dt, 0.55, () => {
+          flow(AGENT, CONN, C.violet, 0.6, 0.3);
+          setTimeout(() => { if (cur === 2) flow(CONN, CORE, C.violet, 0.6, 0.3); }, 600);
+          setTimeout(() => { if (cur === 2) for (let i = 0; i < 6; i++) flow(CORE, phoneTop(i), C.teal, 0.9, 1.8); }, 1200);
+        });
+      } },
+    { cam: V(0, 7.5, 15), look: V(0, 0.2, 0), groups: ['core', 'phones'], loop: 9,
+      enter() { phones.forEach((p, i) => setPhone(i, C.on, 'instant pay on')); this.fired = 0; },
+      update(t) {
+        if (t > 1.2 && this.fired < 1) { this.fired = 1; for (let i = 0; i < 6; i++) flow(CORE, phoneTop(i), C.red, 0.9, 1.8); }
+        if (t > 2.1 && this.fired < 2) { this.fired = 2; phones.forEach((p, i) => { setPhone(i, C.red, 'temporarily unavailable'); pulsePhone(i); }); }
+        if (t > 6.2 && this.fired < 3) { this.fired = 3; for (let i = 0; i < 6; i++) flow(CORE, phoneTop(i), C.teal, 0.9, 1.8); }
+        if (t > 7.1 && this.fired < 4) { this.fired = 4; phones.forEach((p, i) => { setPhone(i, C.on, 'instant pay on'); pulsePhone(i); }); }
+      } },
+    { cam: V(0, 8.5, 14.5), look: V(0, 0, 0), groups: ['core', 'phones'], loop: 8,
+      enter() { phones.forEach((p, i) => { const has = ['GB', 'IN'].includes(REGIONS[i].code); setPhone(i, has ? C.brass : C.screen, has ? 'loan offer live' : 'no offer'); }); this.fired = 0; },
+      update(t) {
+        if (t > 2.0 && this.fired < 1) { this.fired = 1; flow(CORE, phoneTop(2), C.brass, 1.0, 2.5); }
+        if (t > 3.0 && this.fired < 2) { this.fired = 2; setPhone(2, C.brass, 'loan offer live'); pulsePhone(2); }
+      } },
+    { cam: V(AX, 0.8, 10), look: V(AX, 0.1, 0), groups: ['ai'], loop: 12,
+      enter() { this.pct = 10; },
+      update(t) {
+        const pct = t < 3 ? 10 : t < 6 ? 25 : t < 9 ? 50 : 0;
+        this.pct = pct; aiPct.b.textContent = pct + '%'; aiPct.s.textContent = pct === 0 ? 'rollback' : 'rollout';
+        const n = Math.round(pct / 100 * 60);
+        if (liveChip) liveChip.textContent = n + ' of 60';
+        dots.forEach((d, i) => { const want = rank[i] < n ? 1 : 0; d.on += (want - d.on) * 0.12; d.m.material.emissiveIntensity = d.on * 0.9; d.m.material.color.setHex(C.dim).lerp(new THREE.Color(C.violet), d.on); const s = 1 + d.on * 0.25; d.m.scale.set(s, s, s); });
+      } },
+    { cam: V(LX, 2.2, 12), look: V(LX, 0.6, 0), groups: ['limits'], loop: 8,
+      enter() { pillars.forEach((p) => setPillar(p, 3)); },
+      update(t) {
+        const za = pillars[2];
+        const k = t < 2 ? 0 : t < 4 ? (t - 2) / 2 : t < 6.5 ? 1 : 0;
+        const e = k * k * (3 - 2 * k);
+        const val = 25000 - 10000 * e;
+        setPillar(za, 3 * val / 25000);
+        za.L.b.textContent = 'R' + fmt(val);
+        if (liveChip) liveChip.textContent = 'R' + fmt(val);
+      } },
+    { cam: V(0, 1.2, WZ + 13), look: V(0, 0, WZ), groups: ['flow'], loop: 9,
+      update(t) {
+        const per = 1.5, idx = Math.floor(t / per) % 6, f = (t % per) / per;
+        const a0 = Math.PI / 2 - idx * (Math.PI * 2 / 6), a1 = a0 - (Math.PI * 2 / 6) * Math.min(1, Math.max(0, (f - 0.55) / 0.45));
+        token.position.set(Math.cos(a1) * 5, Math.sin(a1) * 3.6, WZ + 0.7);
+        nodes.forEach((n, i) => { const on = i === idx; n.m.material.emissiveIntensity = on ? 1.0 : 0.22; const s = on ? 1.25 : 1; n.m.scale.set(s, s, s); });
+        if (liveChip) liveChip.textContent = (idx + 1) + '. ' + STEPS[idx][0];
+      } },
+    { cam: V(7, 0.5, 9.5), look: V(1.2, -2.8, 0), groups: ['audit', 'core'], loop: 8,
+      update(t) {
+        slabs.forEach((s, i) => { const k = Math.min(1, Math.max(0, (t - 0.4 - i * 0.9) / 0.6)); s.m.material.opacity = k * 0.9; s.m.position.x = (1 - k) * -3; s.L.el.style.opacity = k; });
+        if (t > 7.6) slabs.forEach((s) => { s.m.material.opacity = 0; });
+      } },
+    { cam: V(0, 8, 15.5), look: V(0, 0, 0), groups: ['core', 'phones'], loop: 9,
+      enter() { phones.forEach((p, i) => setPhone(i, C.on, 'serving last known flags')); },
+      update(t) {
+        const down = t > 2 && t < 7;
+        coreMat.emissive.setHex(down ? C.red : C.teal); coreMat.emissiveIntensity = down ? 0.25 + 0.15 * Math.sin(t * 6) : 0.6;
+        ringMat.color.setHex(down ? C.red : C.teal); ringMat.opacity = down ? 0.25 : 0.85;
+        coreLabel.s.textContent = down ? 'unreachable' : 'flags · rules · audit';
+        phones.forEach((p) => p.lbl.s.textContent = down ? 'last known flags' : 'live');
+        if (!down) every(1 / 60, 0.3, () => flow(CORE, phoneTop(Math.floor(Math.random() * 6)), C.teal, 1.0, 2));
+      } },
+    { cam: V(MX, 1.4, MZ - 12), look: V(MX, 0.4, MZ), groups: ['mesh'], loop: 11,
+      enter() { this.fired = 0; parts.forEach((q) => { q.m.material.opacity = 0.25; q.m.material.emissiveIntensity = 0.15; q.L.el.style.opacity = 0.35; }); },
+      update(t, dt) {
+        const MC = new THREE.Vector3(MX, 0.4, MZ);
+        parts.forEach((q, i) => {
+          const k = Math.min(1, Math.max(0, (t - 0.6 - i * 1.0) / 0.6));
+          q.m.material.opacity = 0.25 + 0.7 * k; q.m.material.emissiveIntensity = 0.15 + 0.6 * k; q.L.el.style.opacity = 0.35 + 0.65 * k;
+          q.m.rotation.y = (1 - k) * Math.PI;
+          if (k > 0 && this.fired <= i) { this.fired = i + 1; flow(q.home, MC, q.color, 0.7, 0.6); }
+        });
+        const tests = t < 6 ? 0 : Math.min(8, Math.floor((t - 6) / 0.45) + 1);
+        if (liveChip) liveChip.textContent = tests + ' / 8';
+        if (t > 6 && t < 9.8) every(dt, 0.45, () => flow(MC, parts[3].home, C.teal, 0.4, 0.4));
+        meshCore.rotation.y += dt * 0.7;
+      } },
+    { cam: V(0, 13, 22), look: V(0, 1.5, 0), groups: ['core', 'phones', 'agent'], orbit: true,
+      enter() { phones.forEach((p, i) => setPhone(i, ['GB', 'IN', 'ZA'].includes(REGIONS[i].code) ? C.brass : C.on, railSub(i))); },
+      update(t, dt) { every(dt, 0.2, () => { const i = Math.floor(Math.random() * 6); flow(CORE, phoneTop(i), Math.random() < 0.3 ? C.brass : C.teal, 1.1, 2.2); }); } },
+  ];
+
+  // ---------- navigation ----------
+  let cur = 0, sceneT = 0, playing = false, playT = 0;
+  const camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), lookFrom = new THREE.Vector3(), lookTo = new THREE.Vector3(), lookNow = new THREE.Vector3(0, 0, 0);
+  let tweenT = 1;
+  function go(i) {
+    i = (i + SLIDES.length) % SLIDES.length;
+    const leaving = SCENES[cur];
+    if (leaving === SCENES[9]) { coreMat.emissive.setHex(C.teal); coreMat.emissiveIntensity = 0.6; ringMat.color.setHex(C.teal); ringMat.opacity = 0.85; coreLabel.s.textContent = 'flags · rules · audit'; }
+    cur = i; sceneT = 0; emitAcc = 0; playT = 0; clearFlows();
+    const s = SCENES[i];
+    camFrom.copy(camera.position); lookFrom.copy(lookNow);
+    camTo.copy(s.cam); lookTo.copy(s.look); tweenT = reduceMotion ? 1 : 0;
+    if (reduceMotion) { camera.position.copy(camTo); lookNow.copy(lookTo); }
+    if (s.enter) s.enter.call(s);
+    renderPanel(i);
+    try { history.replaceState(null, '', '#s' + (i + 1)); } catch (e) {}
+  }
+  $('prev').addEventListener('click', () => go(cur - 1));
+  $('next').addEventListener('click', () => go(cur + 1));
+  $('play').addEventListener('click', () => { playing = !playing; playT = 0; $('play').textContent = playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play automatically'); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === ' ' && e.target && e.target.tagName === 'BUTTON') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') go(0); else if (e.key === 'End') go(SLIDES.length - 1);
+  });
+  let touchX = null;
+  window.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  window.addEventListener('touchend', (e) => { if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1)); touchX = null; }, { passive: true });
+
+  // ---------- render loop ----------
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (renderer) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); }
+    camera.aspect = w / h; camera.fov = w < 720 ? 62 : 48; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize); resize();
+
+  const tmp = new THREE.Vector3();
+  function placeLabels() {
+    const w = window.innerWidth, h = window.innerHeight, groups = SCENES[cur].groups;
+    for (const L of labels) {
+      const show = L.group.some((g) => groups.includes(g));
+      if (!show) { L.el.style.display = 'none'; continue; }
+      tmp.copy(L.pos).project(camera);
+      if (tmp.z > 1 || tmp.z < -1) { L.el.style.display = 'none'; continue; }
+      L.el.style.display = '';
+      L.el.style.left = ((tmp.x + 1) / 2 * w) + 'px';
+      L.el.style.top = ((1 - tmp.y) / 2 * h) + 'px';
+    }
+  }
+
+  const clock = new THREE.Clock();
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden) { clock.getDelta(); return; }
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const s = SCENES[cur];
+    sceneT += dt;
+    const lt = s.loop ? sceneT % s.loop : sceneT;
+    if (s.loop && sceneT > s.loop && Math.floor((sceneT - dt) / s.loop) !== Math.floor(sceneT / s.loop) && s.enter) s.enter.call(s);
+    if (s.update) s.update.call(s, lt, dt);
+    if (!reduceMotion) stepFlows(dt); else clearFlows();
+
+    // camera
+    if (tweenT < 1) {
+      tweenT = Math.min(1, tweenT + dt / 1.6);
+      const e = tweenT < 0.5 ? 4 * tweenT ** 3 : 1 - Math.pow(-2 * tweenT + 2, 3) / 2;
+      camera.position.lerpVectors(camFrom, camTo, e);
+      lookNow.lerpVectors(lookFrom, lookTo, e);
+    } else if (s.orbit && !reduceMotion) {
+      const a = sceneT * 0.12; camera.position.set(Math.sin(a) * 22, 13, Math.cos(a) * 22);
+    } else if (!reduceMotion) {
+      camera.position.x = camTo.x + Math.sin(sceneT * 0.25) * 0.5;
+    }
+    camera.lookAt(lookNow);
+
+    // ambient motion
+    const spin = reduceMotion ? 0 : dt;
+    ring1.rotation.z += spin * 0.6; ring2.rotation.z -= spin * 0.4; coreMesh.rotation.y += spin * 0.3;
+    agentMesh.rotation.y += spin * 0.8; agentMesh.rotation.x += spin * 0.3;
+    phones.forEach((p) => {
+      p.color.lerp(p.target, 0.1); p.scrMat.color.copy(p.color);
+      p.pulse = Math.max(0, p.pulse - dt * 1.2);
+      p.halo.material.opacity = p.pulse * 0.9; p.halo.material.color.copy(p.target);
+      const sc = 1 + p.pulse * 0.6; p.halo.scale.set(sc, sc, sc);
+    });
+    placeLabels();
+    if (renderer) renderer.render(scene, camera);
+
+    if (playing) { playT += dt; if (playT > 10) { go(cur + 1); } }
+  }
+
+  const start = (() => { const m = /^#s(\d+)$/.exec(location.hash || ''); return m ? Math.min(SLIDES.length, Math.max(1, +m[1])) - 1 : 0; })();
+  camera.position.copy(SCENES[start].cam); lookNow.copy(SCENES[start].look);
+  go(start); tweenT = 1; camera.position.copy(SCENES[start].cam);
+  frame();
+})();
+</script>
